@@ -6,7 +6,6 @@ import com.github.lotqwerty.lottweaks.Config;
 import com.github.lotqwerty.lottweaks.util.RenderMode;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 public final class RotationRenderer {
 	private static final int R = 16;
@@ -46,12 +45,12 @@ public final class RotationRenderer {
 	}
 
 	private static void glInitialize() {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        //RenderSystem.enableBlend();
+        //RenderSystem.defaultBlendFunc();
 	}
 	
 	private static void glFinalize() {
-        RenderSystem.disableBlend();
+        //RenderSystem.disableBlend();
 	}
 	
 }

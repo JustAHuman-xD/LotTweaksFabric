@@ -14,6 +14,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.Window;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
@@ -36,7 +37,7 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 		super(translationKey, keyCode, category);
 	}
 
-	public void render(DrawContext context, float tickDelta) {
+	public void render(DrawContext context, RenderTickCounter tickCounter) {
 		if (this.pressTime == 0) {
 			candidates.clear();
 			return;
@@ -47,7 +48,7 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 		Window window = MinecraftClient.getInstance().getWindow();
 		int x = window.getScaledWidth() / 2;
 		int y = window.getScaledHeight() / 2;
-		RotationRenderer.renderItemStacks(context, candidates, x, y, pressTime, tickDelta, lastRotateTime, rotateDirection);
+		RotationRenderer.renderItemStacks(context, candidates, x, y, pressTime, tickCounter.getTickProgress(true), lastRotateTime, rotateDirection);
 	}
 
 	@Override
@@ -78,7 +79,7 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 		ClientPlayerEntity player = MinecraftClient.getInstance().player;
 		PlayerInventory inventory = player.getInventory();
 
-		ItemStack itemStack = inventory.getMainHandStack();
+		ItemStack itemStack = player.getMainHandStack();
 		List<ItemStack> results = Config.getAllRotateResult(itemStack, this.group);
         if (results == null) {
             return;
@@ -86,7 +87,7 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 
 		if (!player.isCreative()) {
 			List<Integer> inventoryHashes = new ArrayList<>();
-			for (ItemStack main : inventory.main) {
+			for (ItemStack main : inventory.getMainStacks()) {
 				inventoryHashes.add(ItemStack.hashCode(main));
 			}
 			results.removeIf(result -> !inventoryHashes.contains(ItemStack.hashCode(result)));
@@ -136,15 +137,15 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 			slot += 36;
 		}
 		if (slot != -1) {
-			inventory.getMainHandStack().setBobbingAnimationTime(5);
-			minecraft.interactionManager.clickSlot(player.currentScreenHandler.syncId, slot, inventory.selectedSlot, SlotActionType.SWAP, inventory.player);
-			inventory.getMainHandStack().setBobbingAnimationTime(5);
+			player.getMainHandStack().setBobbingAnimationTime(5);
+			minecraft.interactionManager.clickSlot(player.currentScreenHandler.syncId, slot, inventory.getSelectedSlot(), SlotActionType.SWAP, inventory.player);
+			player.getMainHandStack().setBobbingAnimationTime(5);
 			return;
 		}
 
 		if (player.isCreative()) {
-			inventory.setStack(inventory.selectedSlot, itemStack);
-			minecraft.interactionManager.clickCreativeStack(itemStack, 36 + inventory.selectedSlot);
+			inventory.setStack(inventory.getSelectedSlot(), itemStack);
+			minecraft.interactionManager.clickCreativeStack(itemStack, 36 + inventory.getSelectedSlot());
 		}
 	}
 }

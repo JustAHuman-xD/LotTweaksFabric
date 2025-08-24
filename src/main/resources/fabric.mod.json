@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "lottweaks",
+  "id": "${mod_id}",
   "version": "${version}",
 
-  "name": "LotTweaks",
+  "name": "${mod_name}",
   "description": "LotTweaks adds tweaks for builders to increase productivity in Creative mode.",
   "authors": [
     "LOTqwerty",
@@ -12,7 +12,7 @@
   ],
 
   "license": "",
-  "icon": "assets/lottweaks/icon.png",
+  "icon": "assets/${mod_id}/icon.png",
   "environment": "*",
 
   "entrypoints": {
@@ -22,13 +22,12 @@
   },
 
   "mixins": [
-    "lottweaks.client.mixins.json"
+    "${mod_id}.mixins.json"
   ],
 
   "depends": {
-    "fabricloader": ">=0.16.7",
-    "minecraft": "~1.20.6",
-    "java": ">=21",
-    "fabric-api": "*"
+    "fabricloader": ">=${loader_version}",
+    "fabric": "*",
+    "minecraft": "${minecraft_version_range}"
   }
 }

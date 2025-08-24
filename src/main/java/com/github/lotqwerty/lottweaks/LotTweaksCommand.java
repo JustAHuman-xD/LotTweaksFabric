@@ -113,8 +113,8 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		List<ItemStack> results = rotation.results();
 		List<ItemStack> itemStacks = switch(action) {
 			case "include", "exclude", "retain" -> List.of(player.getMainHandStack());
-			case "includeHotbar", "excludeHotbar", "retainHotbar" -> player.getInventory().main.subList(0, 9);
-			case "includeAll", "excludeAll", "retainAll" -> player.getInventory().main;
+			case "includeHotbar", "excludeHotbar", "retainHotbar" -> player.getInventory().getMainStacks().subList(0, 9);
+			case "includeAll", "excludeAll", "retainAll" -> player.getInventory().getMainStacks();
             default -> List.of();
 		};
 

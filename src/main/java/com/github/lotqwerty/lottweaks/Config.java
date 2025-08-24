@@ -22,7 +22,7 @@ import com.mojang.serialization.DynamicOps;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.component.ComponentChanges;
-import net.minecraft.component.ComponentMapImpl;
+import net.minecraft.component.MergedComponentMap;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringNbtReader;
@@ -93,18 +93,17 @@ public class Config {
 				for (JsonElement element : json.getAsJsonArray("items")) {
 					if (element instanceof JsonPrimitive primitive && primitive.isString()) {
 						try {
-							rotateResult.add(Registries.ITEM.get(new Identifier(primitive.getAsString())).getDefaultStack());
+							rotateResult.add(Registries.ITEM.get(Identifier.tryParse(primitive.getAsString())).getDefaultStack());
 						} catch (Exception e) {
 							LotTweaks.LOGGER.error("Failed to load item in item rotation config: {} in file: {}", primitive.getAsString(), config.getName(), e);
 						}
 					} else if (element instanceof JsonObject object) {
 						try {
-							ItemStack itemStack = Registries.ITEM.get(new Identifier(object.get("item").getAsString())).getDefaultStack();
+							ItemStack itemStack = Registries.ITEM.get(Identifier.tryParse(object.get("item").getAsString())).getDefaultStack();
 							try {
-								if (itemStack.getComponents() instanceof ComponentMapImpl components && JsonHelper.hasString(object, "components")) {
+								if (itemStack.getComponents() instanceof MergedComponentMap components && JsonHelper.hasString(object, "components")) {
 									String componentsString = JsonHelper.getString(object, "components");
-									components.setChanges(ComponentChanges.CODEC.decode(withRegistryAccess(NbtOps.INSTANCE),
-											StringNbtReader.parse(componentsString)).getOrThrow().getFirst());
+									components.setChanges(ComponentChanges.CODEC.decode(withRegistryAccess(NbtOps.INSTANCE), StringNbtReader.readCompound(componentsString)).getOrThrow().getFirst());
 								}
 							} catch (Exception e) {
 								LotTweaks.LOGGER.error("Failed to load component changes in item rotation config: {} in file: {}", object.get("item").getAsString(), config.getName(), e);
@@ -165,7 +164,7 @@ public class Config {
 					} else {
 						JsonObject object = new JsonObject();
 						object.addProperty("item", id);
-						object.addProperty("components", ComponentChanges.CODEC.encodeStart(withRegistryAccess(NbtOps.INSTANCE), changes).getOrThrow().asString());
+						object.addProperty("components", ComponentChanges.CODEC.encodeStart(withRegistryAccess(NbtOps.INSTANCE), changes).getOrThrow().toString());
 						items.add(object);
 					}
 				}
