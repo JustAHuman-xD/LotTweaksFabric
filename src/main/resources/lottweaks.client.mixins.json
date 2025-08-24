@@ -1,11 +1,11 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "com.github.lotqwerty.lottweaks.fabric.mixin",
+  "package": "com.github.lotqwerty.lottweaks.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
-    "MouseMixin",
-    "HudMixin"
+    "HudMixin",
+    "MouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

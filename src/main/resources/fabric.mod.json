@@ -7,7 +7,8 @@
   "description": "LotTweaks adds tweaks for builders to increase productivity in Creative mode.",
   "authors": [
     "LOTqwerty",
-    "Aruma256"
+    "Aruma256",
+    "JustAHuman"
   ],
 
   "license": "",
@@ -16,7 +17,7 @@
 
   "entrypoints": {
     "client": [
-      "com.github.lotqwerty.lottweaks.client.LotTweaks"
+      "com.github.lotqwerty.lottweaks.LotTweaks"
     ]
   },
 
@@ -29,9 +30,5 @@
     "minecraft": "~1.20.6",
     "java": ">=21",
     "fabric-api": "*"
-  },
-
-  "suggests": {
-    "another-mod": "*"
   }
 }

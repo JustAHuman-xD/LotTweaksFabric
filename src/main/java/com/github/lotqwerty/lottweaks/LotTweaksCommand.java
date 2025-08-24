@@ -1,9 +1,10 @@
-package com.github.lotqwerty.lottweaks.client;
+package com.github.lotqwerty.lottweaks;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+import com.github.lotqwerty.lottweaks.util.ItemRotation;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -30,7 +31,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 
 	@Override
 	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandRegistryAccess registryAccess) {
-		LiteralArgumentBuilder<FabricClientCommandSource> builder = literal(LotTweaks.MODID)
+		LiteralArgumentBuilder<FabricClientCommandSource> builder = literal(LotTweaks.MOD_ID)
 				.then(literal("new")
 						.then(argument("id", StringArgumentType.string())
 								.then(argument("priority", IntegerArgumentType.integer())
@@ -47,7 +48,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 				)
 				.then(literal("edit")
 						.then(argument("id", StringArgumentType.string())
-								.suggests((context, suggestions) -> suggest(RotationHelper.getRotationIds(), suggestions))
+								.suggests((context, suggestions) -> suggest(Config.getRotationIds(), suggestions))
 								.then(literal("priority")
 										.then(argument("priority", IntegerArgumentType.integer())
 												.executes(context -> editRotation(
@@ -69,7 +70,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 				)
 				.then(literal("delete")
 						.then(argument("id", StringArgumentType.string())
-								.suggests((context, suggestions) -> suggest(RotationHelper.getRotationIds(), suggestions))
+								.suggests((context, suggestions) -> suggest(Config.getRotationIds(), suggestions))
 								.executes(context -> deleteRotation(StringArgumentType.getString(context, "id")))
 						)
 				)
@@ -85,26 +86,30 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 			id += ".json";
 		}
 
-		if (RotationHelper.getRotation(id) != null) {
+		if (Config.getRotation(id) != null) {
 			return Command.SINGLE_SUCCESS;
 		}
 
 		ItemRotation rotation = new ItemRotation(id, new ArrayList<>(), priority);
-		RotationHelper.ROTATE_RESULT_LIST.add(rotation);
+		Config.ROTATE_RESULT_LIST.add(rotation);
 		editRotation(id, action, priority);
 		return Command.SINGLE_SUCCESS;
 	}
 
 	private int editRotation(String id, String action, int priority) {
-		ItemRotation rotation = RotationHelper.getRotation(id);
+		ItemRotation rotation = Config.getRotation(id);
 		if (action.equals("priority")) {
 			rotation.setPriority(priority);
-			RotationHelper.sortRotation();
-			RotationHelper.save();
+			Config.sortRotation();
+			Config.save();
 			return Command.SINGLE_SUCCESS;
 		}
 
 		ClientPlayerEntity player = MinecraftClient.getInstance().player;
+		if (player == null) {
+			return Command.SINGLE_SUCCESS;
+		}
+
 		List<ItemStack> results = rotation.results();
 		List<ItemStack> itemStacks = switch(action) {
 			case "include", "exclude", "retain" -> List.of(player.getMainHandStack());
@@ -125,7 +130,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		if (action.startsWith("include")) {
 			results.addAll(itemStacks);
 			for (ItemStack itemStack : itemStacks) {
-				RotationHelper.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
 					if (value == null) {
 						value = new ArrayList<>();
 					}
@@ -139,7 +144,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		} else if (action.startsWith("exclude")) {
 			results.removeAll(itemStacks);
 			for (ItemStack itemStack : itemStacks) {
-				RotationHelper.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
 					if (value == null) {
 						return null;
 					}
@@ -154,7 +159,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		} else {
 			results.retainAll(itemStacks);
 			for (ItemStack itemStack : itemStacks) {
-				RotationHelper.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
 					if (value == null) {
 						return null;
 					}
@@ -167,16 +172,16 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 				});
 			}
 		}
-		RotationHelper.save();
+		Config.save();
 		return Command.SINGLE_SUCCESS;
 	}
 
 	private int deleteRotation(String id) {
-		ItemRotation rotation = RotationHelper.getRotation(id);
+		ItemRotation rotation = Config.getRotation(id);
 		if (rotation != null) {
-			RotationHelper.ROTATE_RESULT_LIST.remove(rotation);
+			Config.ROTATE_RESULT_LIST.remove(rotation);
 			for (ItemStack itemStack : rotation.results()) {
-				RotationHelper.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
 					if (value == null) {
 						return null;
 					}
@@ -189,12 +194,12 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 				});
 			}
 		}
-		RotationHelper.save();
+		Config.save();
 		return Command.SINGLE_SUCCESS;
 	}
 
 	private int executeReload() {
-		RotationHelper.load();
+		Config.load();
 		return Command.SINGLE_SUCCESS;
 	}
 

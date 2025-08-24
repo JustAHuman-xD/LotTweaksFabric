@@ -1,4 +1,4 @@
-package com.github.lotqwerty.lottweaks.client;
+package com.github.lotqwerty.lottweaks.util;
 
 import net.minecraft.item.ItemStack;
 
@@ -15,10 +15,6 @@ public class ItemRotation {
         this.priority = priority;
     }
 
-    public void setPriority(int priority) {
-        this.priority = priority;
-    }
-
     public String id() {
         return this.id;
     }
@@ -29,5 +25,9 @@ public class ItemRotation {
 
     public int priority() {
         return this.priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = priority;
     }
 }

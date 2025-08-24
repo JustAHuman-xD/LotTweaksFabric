@@ -9,9 +9,7 @@ base {
 	archivesName = "LotTweaks-${project.minecraft_version}"
 }
 
-repositories {
-
-}
+repositories {}
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"

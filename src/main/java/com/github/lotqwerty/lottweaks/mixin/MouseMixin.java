@@ -1,6 +1,6 @@
-package com.github.lotqwerty.lottweaks.fabric.mixin;
+package com.github.lotqwerty.lottweaks.mixin;
 
-import com.github.lotqwerty.lottweaks.client.LotTweaks;
+import com.github.lotqwerty.lottweaks.LotTweaks;
 import net.minecraft.client.Mouse;
 import net.minecraft.entity.player.PlayerInventory;
 import org.spongepowered.asm.mixin.Mixin;
