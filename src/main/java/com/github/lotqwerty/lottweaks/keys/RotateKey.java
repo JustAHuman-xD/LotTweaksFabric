@@ -6,22 +6,25 @@ import java.util.LinkedList;
 import java.util.List;
 
 import com.github.lotqwerty.lottweaks.Config;
+import com.github.lotqwerty.lottweaks.LotTweaks;
 import com.github.lotqwerty.lottweaks.renderer.RotationRenderer;
+import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.util.Window;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NonNull;
 
 @Environment(EnvType.CLIENT)
-public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
+public class RotateKey extends KeyMapping implements ClientTickEvents.EndTick {
 	private static final int DOUBLE_TAP_MAX = 5;
 
 	protected int pressTime = 0;
@@ -34,10 +37,10 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 	private int group = 0;
 
 	public RotateKey(String translationKey, int keyCode, String category) {
-		super(translationKey, keyCode, category);
+		super(translationKey, keyCode, KeyMapping.Category.register(Identifier.fromNamespaceAndPath(LotTweaks.MOD_ID, category)));
 	}
 
-	public void render(DrawContext context, RenderTickCounter tickCounter) {
+	public void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
 		if (this.pressTime == 0) {
 			candidates.clear();
 			return;
@@ -45,15 +48,15 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 			return;
 		}
 
-		Window window = MinecraftClient.getInstance().getWindow();
-		int x = window.getScaledWidth() / 2;
-		int y = window.getScaledHeight() / 2;
-		RotationRenderer.renderItemStacks(context, candidates, x, y, pressTime, tickCounter.getTickProgress(true), lastRotateTime, rotateDirection);
+		Window window = Minecraft.getInstance().getWindow();
+		int x = window.getGuiScaledWidth() / 2;
+		int y = window.getGuiScaledHeight() / 2;
+		RotationRenderer.renderItemStacks(context, candidates, x, y, pressTime, tickCounter.getGameTimeDeltaPartialTick(true), lastRotateTime, rotateDirection);
 	}
 
 	@Override
-	public void onEndTick(MinecraftClient client) {
-		if (this.isPressed()) {
+	public void onEndTick(@NonNull Minecraft client) {
+		if (this.isDown()) {
 			this.pressTime = Math.min(12345, this.pressTime + 1);
 			if (this.pressTime == 1) {
 				this.onKeyPressStart();
@@ -76,10 +79,10 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 		this.group = this.doubleTapTick == 0 ? 0 : group + 1;
 		candidates.clear();
 
-		ClientPlayerEntity player = MinecraftClient.getInstance().player;
-		PlayerInventory inventory = player.getInventory();
+		LocalPlayer player = Minecraft.getInstance().player;
+		Inventory inventory = player.getInventory();
 
-		ItemStack itemStack = player.getMainHandStack();
+		ItemStack itemStack = player.getMainHandItem();
 		List<ItemStack> results = Config.getAllRotateResult(itemStack, this.group);
         if (results == null) {
             return;
@@ -87,15 +90,15 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 
 		if (!player.isCreative()) {
 			List<Integer> inventoryHashes = new ArrayList<>();
-			for (ItemStack main : inventory.getMainStacks()) {
-				inventoryHashes.add(ItemStack.hashCode(main));
+			for (ItemStack main : inventory.getNonEquipmentItems()) {
+				inventoryHashes.add(ItemStack.hashItemAndComponents(main));
 			}
-			results.removeIf(result -> !inventoryHashes.contains(ItemStack.hashCode(result)));
+			results.removeIf(result -> !inventoryHashes.contains(ItemStack.hashItemAndComponents(result)));
 		}
 
-        int hashCode = ItemStack.hashCode(itemStack);
+        int hashCode = ItemStack.hashItemAndComponents(itemStack);
         for (int i = 0; i < results.size(); i++) {
-            if (ItemStack.hashCode(results.get(i)) == hashCode) {
+            if (ItemStack.hashItemAndComponents(results.get(i)) == hashCode) {
                 Collections.rotate(results, -i);
                 break;
             }
@@ -128,24 +131,24 @@ public class RotateKey extends KeyBinding implements ClientTickEvents.EndTick {
 	}
 
 	protected void updateCurrentItemStack(ItemStack itemStack) {
-		MinecraftClient minecraft = MinecraftClient.getInstance();
-		ClientPlayerEntity player = minecraft.player;
-		PlayerInventory inventory = player.getInventory();
+		Minecraft minecraft = Minecraft.getInstance();
+		LocalPlayer player = minecraft.player;
+		Inventory inventory = player.getInventory();
 
-		int slot = inventory.getSlotWithStack(itemStack);
-		if (PlayerInventory.isValidHotbarIndex(slot)) {
+		int slot = inventory.findSlotMatchingItem(itemStack);
+		if (Inventory.isHotbarSlot(slot)) {
 			slot += 36;
 		}
 		if (slot != -1) {
-			player.getMainHandStack().setBobbingAnimationTime(5);
-			minecraft.interactionManager.clickSlot(player.currentScreenHandler.syncId, slot, inventory.getSelectedSlot(), SlotActionType.SWAP, inventory.player);
-			player.getMainHandStack().setBobbingAnimationTime(5);
+			player.getMainHandItem().setPopTime(5);
+			minecraft.gameMode.handleContainerInput(player.containerMenu.containerId, slot, inventory.getSelectedSlot(), ContainerInput.SWAP, inventory.player);
+			player.getMainHandItem().setPopTime(5);
 			return;
 		}
 
 		if (player.isCreative()) {
-			inventory.setStack(inventory.getSelectedSlot(), itemStack);
-			minecraft.interactionManager.clickCreativeStack(itemStack, 36 + inventory.getSelectedSlot());
+			inventory.setItem(inventory.getSelectedSlot(), itemStack);
+			minecraft.gameMode.handleCreativeModeItemAdd(itemStack, 36 + inventory.getSelectedSlot());
 		}
 	}
 }

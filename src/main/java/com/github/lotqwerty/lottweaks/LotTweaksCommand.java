@@ -17,20 +17,20 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.world.item.ItemStack;
 
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument;
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
 @Environment(EnvType.CLIENT)
 public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 	private static final String[] ACTIONS = { "include", "includeHotbar", "includeAll", "exclude", "excludeHotbar", "excludeAll", "retain", "retainHotbar", "retainAll" };
 
 	@Override
-	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandRegistryAccess registryAccess) {
+	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext commandBuildContext) {
 		LiteralArgumentBuilder<FabricClientCommandSource> builder = literal(LotTweaks.MOD_ID)
 				.then(literal("new")
 						.then(argument("id", StringArgumentType.string())
@@ -105,16 +105,16 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 			return Command.SINGLE_SUCCESS;
 		}
 
-		ClientPlayerEntity player = MinecraftClient.getInstance().player;
+		LocalPlayer player = Minecraft.getInstance().player;
 		if (player == null) {
 			return Command.SINGLE_SUCCESS;
 		}
 
 		List<ItemStack> results = rotation.results();
 		List<ItemStack> itemStacks = switch(action) {
-			case "include", "exclude", "retain" -> List.of(player.getMainHandStack());
-			case "includeHotbar", "excludeHotbar", "retainHotbar" -> player.getInventory().getMainStacks().subList(0, 9);
-			case "includeAll", "excludeAll", "retainAll" -> player.getInventory().getMainStacks();
+			case "include", "exclude", "retain" -> List.of(player.getMainHandItem());
+			case "includeHotbar", "excludeHotbar", "retainHotbar" -> player.getInventory().getNonEquipmentItems().subList(0, 9);
+			case "includeAll", "excludeAll", "retainAll" -> player.getInventory().getNonEquipmentItems();
             default -> List.of();
 		};
 
@@ -130,7 +130,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		if (action.startsWith("include")) {
 			results.addAll(itemStacks);
 			for (ItemStack itemStack : itemStacks) {
-				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashItemAndComponents(itemStack), (_, value) -> {
 					if (value == null) {
 						value = new ArrayList<>();
 					}
@@ -144,7 +144,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		} else if (action.startsWith("exclude")) {
 			results.removeAll(itemStacks);
 			for (ItemStack itemStack : itemStacks) {
-				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashItemAndComponents(itemStack), (key, value) -> {
 					if (value == null) {
 						return null;
 					}
@@ -159,7 +159,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		} else {
 			results.retainAll(itemStacks);
 			for (ItemStack itemStack : itemStacks) {
-				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashItemAndComponents(itemStack), (key, value) -> {
 					if (value == null) {
 						return null;
 					}
@@ -181,7 +181,7 @@ public class LotTweaksCommand implements ClientCommandRegistrationCallback {
 		if (rotation != null) {
 			Config.ROTATE_RESULT_LIST.remove(rotation);
 			for (ItemStack itemStack : rotation.results()) {
-				Config.ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+				Config.ROTATE_RESULT.compute(ItemStack.hashItemAndComponents(itemStack), (key, value) -> {
 					if (value == null) {
 						return null;
 					}

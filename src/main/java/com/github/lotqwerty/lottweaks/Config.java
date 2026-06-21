@@ -18,17 +18,17 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.mojang.realmsclient.util.JsonUtils;
 import com.mojang.serialization.DynamicOps;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.ComponentChanges;
-import net.minecraft.component.MergedComponentMap;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.PatchedDataComponentMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.StringNbtReader;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 public class Config {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -55,7 +55,7 @@ public class Config {
 			return null;
 		}
 
-		List<ItemRotation> result = ROTATE_RESULT.get(ItemStack.hashCode(itemStack));
+		List<ItemRotation> result = ROTATE_RESULT.get(ItemStack.hashItemAndComponents(itemStack));
 		if (result != null) {
 			while (group >= result.size()) {
 				group -= result.size();
@@ -79,7 +79,7 @@ public class Config {
 			try(FileReader reader = new FileReader(config)) {
 				JsonObject json = GSON.fromJson(reader, JsonObject.class);
 				if (config.getName().equals("config.json")) {
-					String mode = JsonHelper.getString(json, "render_mode", "circle").toLowerCase();
+					String mode = JsonUtils.getStringOr("render_mode", json, "circle").toLowerCase();
 					switch (mode) {
 						case "circle" -> RENDER_MODE = RenderMode.CIRCLE;
 						case "line" -> RENDER_MODE = RenderMode.LINE;
@@ -88,22 +88,22 @@ public class Config {
 					continue;
 				}
 
-				int priority = JsonHelper.getInt(json, "priority", 0);
+				int priority = JsonUtils.getIntOr("priority", json, 0);
 				List<ItemStack> rotateResult = new ArrayList<>();
 				for (JsonElement element : json.getAsJsonArray("items")) {
 					if (element instanceof JsonPrimitive primitive && primitive.isString()) {
 						try {
-							rotateResult.add(Registries.ITEM.get(Identifier.tryParse(primitive.getAsString())).getDefaultStack());
+							rotateResult.add(BuiltInRegistries.ITEM.getValue(Identifier.tryParse(primitive.getAsString())).getDefaultInstance());
 						} catch (Exception e) {
 							LotTweaks.LOGGER.error("Failed to load item in item rotation config: {} in file: {}", primitive.getAsString(), config.getName(), e);
 						}
 					} else if (element instanceof JsonObject object) {
 						try {
-							ItemStack itemStack = Registries.ITEM.get(Identifier.tryParse(object.get("item").getAsString())).getDefaultStack();
+							ItemStack itemStack = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(object.get("item").getAsString())).getDefaultInstance();
 							try {
-								if (itemStack.getComponents() instanceof MergedComponentMap components && JsonHelper.hasString(object, "components")) {
-									String componentsString = JsonHelper.getString(object, "components");
-									components.setChanges(ComponentChanges.CODEC.decode(withRegistryAccess(NbtOps.INSTANCE), StringNbtReader.readCompound(componentsString)).getOrThrow().getFirst());
+								if (itemStack.getComponents() instanceof PatchedDataComponentMap components && JsonUtils.getStringOr("components", object, null) != null) {
+									String componentsString = JsonUtils.getRequiredString("components", object);
+									components.applyPatch(DataComponentPatch.CODEC.decode(withRegistryAccess(NbtOps.INSTANCE), TagParser.parseCompoundFully(componentsString)).getOrThrow().getFirst());
 								}
 							} catch (Exception e) {
 								LotTweaks.LOGGER.error("Failed to load component changes in item rotation config: {} in file: {}", object.get("item").getAsString(), config.getName(), e);
@@ -117,7 +117,7 @@ public class Config {
 
 				ItemRotation itemRotation = new ItemRotation(config.getName(), rotateResult, priority);
 				for (ItemStack itemStack : rotateResult) {
-					ROTATE_RESULT.compute(ItemStack.hashCode(itemStack), (key, value) -> {
+					ROTATE_RESULT.compute(ItemStack.hashItemAndComponents(itemStack), (_, value) -> {
 						if (value == null) {
 							value = new ArrayList<>();
 						}
@@ -157,14 +157,14 @@ public class Config {
 				rotation.addProperty("priority", itemRotation.priority());
 				rotation.add("items", items);
 				for (ItemStack itemStack : itemRotation.results()) {
-					String id = Registries.ITEM.getId(itemStack.getItem()).toString();
-					ComponentChanges changes = itemStack.getComponentChanges();
-					if (changes == ComponentChanges.EMPTY) {
+					String id = BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
+					DataComponentPatch changes = itemStack.getComponentsPatch();
+					if (changes == DataComponentPatch.EMPTY) {
 						items.add(new JsonPrimitive(id));
 					} else {
 						JsonObject object = new JsonObject();
 						object.addProperty("item", id);
-						object.addProperty("components", ComponentChanges.CODEC.encodeStart(withRegistryAccess(NbtOps.INSTANCE), changes).getOrThrow().toString());
+						object.addProperty("components", DataComponentPatch.CODEC.encodeStart(withRegistryAccess(NbtOps.INSTANCE), changes).getOrThrow().toString());
 						items.add(object);
 					}
 				}
@@ -184,10 +184,10 @@ public class Config {
 	}
 
 	private static <T> DynamicOps<T> withRegistryAccess(DynamicOps<T> ops) {
-		MinecraftClient instance = MinecraftClient.getInstance();
-		if (instance == null || instance.world == null) {
+		Minecraft instance = Minecraft.getInstance();
+		if (instance.level == null) {
 			return ops;
 		}
-		return instance.world.getRegistryManager().getOps(ops);
+		return instance.level.registryAccess().createSerializationContext(ops);
 	}
 }
